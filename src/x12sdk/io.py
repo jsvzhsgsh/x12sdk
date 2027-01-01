@@ -223,7 +223,11 @@ class X12SegmentReader:
                 parts = [buffer]
                 while True:
                     pos = self._x12_stream.tell()
-                    chunk = self._x12_stream.read(self._buffer_size)
+                    # Read only what the rest of this segment needs. A whole
+                    # extra buffer here would decode bytes past the segment,
+                    # so a file that cannot be decoded further on would fail
+                    # before the segments already in hand were yielded.
+                    chunk = self._x12_stream.read(min(self._buffer_size, 256))
                     if not chunk:
                         buffer = "".join(parts)
                         break

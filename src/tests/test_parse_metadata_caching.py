@@ -48,10 +48,16 @@ def test_multivalue_metadata_cache_respects_parser_delimiters():
     # EB has both repetition (service_type_code) and component
     # (procedure_identifier) list fields.
     d_def = p_default._parse_segment(
-        "EB", _segment_input(p_default, "EB", service_type_code="1^2", procedure_identifier="A:B")
+        "EB",
+        _segment_input(
+            p_default, "EB", service_type_code="1^2", procedure_identifier="A:B"
+        ),
     )
     d_cus = p_custom._parse_segment(
-        "EB", _segment_input(p_custom, "EB", service_type_code="1;2", procedure_identifier="A!B")
+        "EB",
+        _segment_input(
+            p_custom, "EB", service_type_code="1;2", procedure_identifier="A!B"
+        ),
     )
     assert d_def["service_type_code"] == ["1", "2"]
     assert d_def["procedure_identifier"] == ["A", "B"]
@@ -62,16 +68,25 @@ def test_multivalue_metadata_cache_respects_parser_delimiters():
     # separator splits from the cache.
     p_default._delimiters = custom_delims
     d_switched = p_default._parse_segment(
-        "EB", _segment_input(p_default, "EB", service_type_code="3;4", procedure_identifier="C!D")
+        "EB",
+        _segment_input(
+            p_default, "EB", service_type_code="3;4", procedure_identifier="C!D"
+        ),
     )
     assert d_switched["service_type_code"] == ["3", "4"]
     assert d_switched["procedure_identifier"] == ["C", "D"]
 
     # Switching back gives the original results again.
     p_default._delimiters = default_delims
-    assert p_default._parse_segment(
-        "EB", _segment_input(p_default, "EB", service_type_code="1^2", procedure_identifier="A:B")
-    ) == d_def
+    assert (
+        p_default._parse_segment(
+            "EB",
+            _segment_input(
+                p_default, "EB", service_type_code="1^2", procedure_identifier="A:B"
+            ),
+        )
+        == d_def
+    )
 
 
 def test_parsed_segment_dicts_and_split_lists_are_independent():
@@ -86,8 +101,12 @@ def test_parsed_segment_dicts_and_split_lists_are_independent():
     r1["name_last_or_organization_name"] = "MUTATED"
     assert r2["name_last_or_organization_name"] == "SMITH"
 
-    a = parser._parse_segment("EB", _segment_input(parser, "EB", service_type_code="1^2"))
-    b = parser._parse_segment("EB", _segment_input(parser, "EB", service_type_code="1^2"))
+    a = parser._parse_segment(
+        "EB", _segment_input(parser, "EB", service_type_code="1^2")
+    )
+    b = parser._parse_segment(
+        "EB", _segment_input(parser, "EB", service_type_code="1^2")
+    )
     assert a["service_type_code"] == b["service_type_code"] == ["1", "2"]
     assert a["service_type_code"] is not b["service_type_code"]
 
@@ -116,18 +135,14 @@ def test_list_field_names_and_wrapping_scoped_per_model_class():
 
     for cls in group_classes:
         expected_list_fields = tuple(
-            name
-            for name, f in cls.model_fields.items()
-            if _is_list_field(f.annotation)
+            name for name, f in cls.model_fields.items() if _is_list_field(f.annotation)
         )
         assert _list_field_names(cls) == expected_list_fields
 
         # A bare dict for a list field is wrapped; non-list fields untouched.
         sample = {name: {"marker": i} for i, name in enumerate(expected_list_fields)}
         non_list = [
-            name
-            for name in cls.model_fields
-            if name not in expected_list_fields
+            name for name in cls.model_fields if name not in expected_list_fields
         ][:3]
         for name in non_list:
             sample[name] = {"leave": "me"}
@@ -176,6 +191,30 @@ def test_segment_reader_terminator_at_exact_buffer_end(size):
             reader._buffer_size = s
             results.append(list(reader.segments()))
     assert results[0] == results[1]
+
+
+def test_undecodable_byte_after_the_buffer_does_not_hide_earlier_models(tmp_path):
+    """A bad byte past the read buffer is met only after the models before it.
+
+    A segment that crosses the buffer boundary used to make the reader decode
+    a whole further buffer before yielding anything, so a file with a byte
+    that cannot be decoded later on failed before the sets already read were
+    returned (main returns them, then raises).
+    """
+    from x12sdk.generate import generate_837p
+    from x12sdk.io import X12ModelReader
+
+    data = bytearray((generate_837p(seed=7, claims=20) * 333).encode())
+    data[1_500_000] = 0xFF
+    path = tmp_path / "undecodable.x12"
+    path.write_bytes(bytes(data))
+
+    models = 0
+    with pytest.raises(UnicodeDecodeError):
+        with X12ModelReader(str(path)) as reader:
+            for _ in reader.models():
+                models += 1
+    assert models > 0
 
 
 def test_output_delimiters_cache_gives_independent_dicts_per_segment():
@@ -239,7 +278,10 @@ def test_count_segments_agrees_on_root_live_dicts_and_dumped_models():
             "ref_segment": [{"a": 1}, {"a": 2}],
             "cur_segment": None,
         },
-        "loop_a": [{"nm1_segment": {"a": 1}}, {"nm1_segment": {"a": 2}, "ref_segment": [{"a": 1}]}],
+        "loop_a": [
+            {"nm1_segment": {"a": 1}},
+            {"nm1_segment": {"a": 2}, "ref_segment": [{"a": 1}]},
+        ],
     }
     # header: 1 dict + 2 list + 0 None = 3; loop_a: 1 + (1 + 1) = 3; total = 6
     assert count_segments(data) == 6
@@ -264,7 +306,10 @@ def test_parse_x12_date_fast_paths_match_documented_contract():
     for bad in ("2026-01-01", "２０２６０１０１", "2026010123", "202601012", 20260101):
         with pytest.raises(ValueError) as exc:
             parse_x12_date(bad)
-        assert str(exc.value) == "invalid date: expected CCYYMMDD or CCYYMMDDHHMM in ASCII digits"
+        assert (
+            str(exc.value)
+            == "invalid date: expected CCYYMMDD or CCYYMMDDHHMM in ASCII digits"
+        )
 
     for bad in ("20260229", "00000101", "202601012400", "202601012360", "20261301"):
         with pytest.raises(ValueError) as exc:
@@ -279,7 +324,14 @@ def test_check_x12_decimal_digit_limits_without_per_char_sum():
     from x12sdk.models import _check_x12_decimal
 
     # 18 digits in various shapes all pass
-    for good in ("9" * 18, "-" + "9" * 18, "." + "9" * 18, "9" * 17 + ".", "-9" * 1 + "9" * 16, " 12.30 "):
+    for good in (
+        "9" * 18,
+        "-" + "9" * 18,
+        "." + "9" * 18,
+        "9" * 17 + ".",
+        "-9" * 1 + "9" * 16,
+        " 12.30 ",
+    ):
         _check_x12_decimal("amt", good)
     _check_x12_decimal("amt", "")
     _check_x12_decimal("amt", None)
@@ -316,4 +368,6 @@ def test_duplicate_code_helper_handles_models_dicts_and_short_lists():
         ns = SimpleNamespace(dtp_segment=[seg, seg])
         with pytest.raises(ValueError) as exc:
             validate_duplicate_date_qualifiers(ns)
-        assert str(exc.value) == "Duplicate dtp_segment.date_time_qualifier codes {'037'}"
+        assert (
+            str(exc.value) == "Duplicate dtp_segment.date_time_qualifier codes {'037'}"
+        )

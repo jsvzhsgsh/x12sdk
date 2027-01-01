@@ -57,7 +57,9 @@ def _check_x12_decimal(name: str, value: Any) -> None:
             # most one leading '-' and one '.', so digit count is arithmetic.
             digits = len(text) - (text[0] == "-") - ("." in text)
             if digits > _X12_DECIMAL_MAX_DIGITS:
-                raise ValueError(f"{name} has more than {_X12_DECIMAL_MAX_DIGITS} digits")
+                raise ValueError(
+                    f"{name} has more than {_X12_DECIMAL_MAX_DIGITS} digits"
+                )
     elif isinstance(value, Decimal) and value.is_finite() and value:
         if value.adjusted() >= _X12_DECIMAL_MAX_DIGITS or (
             value.as_tuple().exponent < -_X12_DECIMAL_MAX_DIGITS

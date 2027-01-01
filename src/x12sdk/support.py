@@ -252,9 +252,7 @@ def parse_x12_date(date_string: str) -> Union[datetime.date, datetime.datetime, 
             except ValueError:
                 # strptime's message quotes the value; keep this PHI-free message.
                 raise ValueError("invalid date: not a calendar date or time") from None
-    raise ValueError(
-        "invalid date: expected CCYYMMDD or CCYYMMDDHHMM in ASCII digits"
-    )
+    raise ValueError("invalid date: expected CCYYMMDD or CCYYMMDDHHMM in ASCII digits")
 
 
 def count_segments(values: Dict) -> int:
